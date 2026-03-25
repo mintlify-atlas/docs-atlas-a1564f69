@@ -1,0 +1,134 @@
+---
+title: Inbound Email
+description: Receive emails at a subdomain using AWS MailManager via the Wraps CLI.
+---
+
+Inbound email lets you receive messages sent to an address at a subdomain you control — for example `support@inbound.yourapp.com`. Wraps provisions the required AWS MailManager resources and walks you through the DNS configuration.
+
+<Note>
+  Inbound email requires outbound email infrastructure to be deployed first. Run `wraps email init` before enabling inbound receiving.
+</Note>
+
+## What gets deployed
+
+Running `wraps email inbound init` creates the following AWS resources in your account:
+
+- **AWS MailManager ingress endpoint** — receives SMTP traffic
+- **Rule set** — routes arriving mail to your configured handler
+- **S3 bucket** — stores raw message content
+- **IAM roles** — least-privilege access for MailManager to write to S3
+
+All resources are tagged `ManagedBy: wraps-cli` and prefixed with `wraps-`.
+
+## Enable inbound email
+
+<Steps>
+  <Step title="Deploy inbound infrastructure">
+    ```bash
+    wraps email inbound init
+    ```
+
+    Available flags:
+
+    | Flag | Description |
+    |------|-------------|
+    | `-r, --region` | AWS region to deploy into |
+    | `-d, --domain` | Subdomain for inbound (e.g. `inbound`) |
+    | `-y, --yes` | Skip confirmation prompt |
+    | `--preview` | Preview changes without deploying |
+
+    Example with explicit options:
+
+    ```bash
+    wraps email inbound init \
+      --region us-east-1 \
+      --domain inbound \
+      --yes
+    ```
+
+    This deploys infrastructure and prints the MX record you need to add to DNS.
+  </Step>
+
+  <Step title="Add the MX record">
+    After deployment, Wraps prints an MX record in this form:
+
+    ```text
+    inbound.yourapp.com  MX  10  <mailmanager-endpoint>.inbound.awsses.com
+    ```
+
+    Add this record at your DNS provider under the subdomain you specified (e.g. `inbound.yourapp.com`).
+
+    <Note>
+      The MX record must point to the subdomain, not the root domain. This keeps inbound routing separate from outbound sending.
+    </Note>
+  </Step>
+
+  <Step title="Verify DNS propagation">
+    ```bash
+    wraps email inbound verify
+    ```
+
+    Add `-r` to specify the region if you deployed to a non-default region:
+
+    ```bash
+    wraps email inbound verify --region us-east-1
+    ```
+
+    DNS changes typically propagate in 5–30 minutes. Run the verify command until it reports success.
+  </Step>
+
+  <Step title="Send a test email">
+    ```bash
+    wraps email inbound test
+    ```
+
+    This sends a test message to your inbound address and verifies it was received by checking the S3 bucket. Use `-r` if you deployed to a non-default region:
+
+    ```bash
+    wraps email inbound test --region us-east-1
+    ```
+
+    A successful test confirms that DNS is propagated, MailManager is receiving mail, and the storage pipeline is working end to end.
+  </Step>
+</Steps>
+
+## Check current status
+
+```bash
+wraps email inbound status
+```
+
+Shows the current state of your inbound infrastructure: endpoint URL, rule set status, and the S3 bucket name. Add `--region` to query a specific region.
+
+```bash
+wraps email inbound status --region us-east-1
+```
+
+## Remove inbound infrastructure
+
+```bash
+wraps email inbound destroy
+```
+
+Flags:
+
+| Flag | Description |
+|------|-------------|
+| `-r, --region` | Region where inbound is deployed |
+| `-f, --force` | Skip confirmation prompt |
+
+<Warning>
+  Destroying inbound infrastructure immediately stops delivery of new messages. Existing messages in S3 are not deleted — you must clean up the S3 bucket separately if required.
+</Warning>
+
+## Command reference
+
+| Command | Description |
+|---------|-------------|
+| `wraps email inbound init` | Deploy inbound infrastructure |
+| `wraps email inbound status` | Show current status and endpoint details |
+| `wraps email inbound verify` | Check MX DNS records |
+| `wraps email inbound test` | Send a test email and verify receipt |
+| `wraps email inbound destroy` | Remove all inbound infrastructure |
+
+All commands accept `-r` / `--region` to target a specific AWS region.

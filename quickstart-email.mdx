@@ -1,0 +1,176 @@
+---
+title: 'Email quickstart'
+description: 'Deploy SES email infrastructure to your AWS account and send your first transactional email in under 2 minutes.'
+---
+
+This guide walks you through deploying Wraps email infrastructure and sending your first email. The entire process takes about 2 minutes.
+
+## Prerequisites
+
+- Node.js 20+
+- AWS credentials configured ([guide](/guides/aws-credentials))
+- A domain you control (to add DNS records)
+
+## What gets deployed
+
+Running `wraps email init` creates the following resources in your AWS account:
+
+| Resource | Details |
+|----------|---------|
+| **SES configuration set** | Named `wraps-email-*` with open/click tracking |
+| **EventBridge rule** | Routes SES events (bounces, complaints, deliveries) |
+| **SQS queue** | Buffers events for processing |
+| **DynamoDB table** | Stores email event history (configurable retention) |
+| **Lambda function** | Processes events and handles webhooks |
+| **IAM role** | Least-privilege role with OIDC support |
+
+All resources are tagged `ManagedBy: wraps-cli`.
+
+## Configuration presets
+
+Choose a preset during setup. You can upgrade later with `wraps email upgrade`.
+
+| Preset | Estimated cost | Features |
+|--------|---------------|----------|
+| `starter` | ~$0.05/mo | Open/click tracking, bounce suppression |
+| `production` | ~$2–5/mo | + Event tracking, 90-day history, reputation metrics |
+| `enterprise` | ~$50–100/mo | + Dedicated IP, 1-year history, all event types |
+
+Email sending costs $0.10 per 1,000 emails (AWS SES pricing), billed directly by AWS.
+
+<Steps>
+  <Step title="Deploy infrastructure">
+    Run the following command. No install required — `npx` fetches the CLI automatically.
+
+    ```bash
+    npx @wraps.dev/cli email init
+    ```
+
+    The CLI will prompt you for:
+    - **Hosting provider** — Vercel, AWS, Railway, or other
+    - **AWS region** — defaults to your configured region
+    - **Domain name** — the domain you'll send from (e.g., `yourapp.com`)
+    - **Configuration preset** — starter, production, or enterprise
+
+    To skip prompts, pass flags directly:
+
+    ```bash
+    npx @wraps.dev/cli email init --region us-east-1 --domain yourapp.com --preset production
+    ```
+
+    Deployment takes about 2–3 minutes. When complete, the CLI prints your IAM role ARN and configuration set name.
+
+    <Note>
+      If you want to preview what will be created without deploying, run `npx @wraps.dev/cli email init --preview`.
+    </Note>
+  </Step>
+
+  <Step title="Add your domain to SES">
+    Add the domain you'll be sending from:
+
+    ```bash
+    npx @wraps.dev/cli email domains add -d yourapp.com
+    ```
+
+    This registers the domain in SES and returns DKIM tokens you'll need to add to your DNS provider.
+  </Step>
+
+  <Step title="Configure DNS records">
+    Fetch the DKIM tokens for your domain:
+
+    ```bash
+    npx @wraps.dev/cli email domains get-dkim -d yourapp.com
+    ```
+
+    The command prints three CNAME records in this format:
+
+    ```
+    <token>._domainkey.yourapp.com  CNAME  <token>.dkim.amazonses.com
+    ```
+
+    Add these CNAME records to your DNS provider. You also need:
+
+    - **SPF** — `TXT` record on `yourapp.com`: `v=spf1 include:amazonses.com ~all`
+    - **DMARC** — `TXT` record on `_dmarc.yourapp.com`: `v=DMARC1; p=none; rua=mailto:dmarc@yourapp.com`
+
+    <Tip>
+      If your DNS is managed by Route 53, Vercel, or Cloudflare, the CLI can create these records automatically during `wraps email init`.
+    </Tip>
+  </Step>
+
+  <Step title="Verify DNS propagation">
+    After adding your DNS records, verify they have propagated:
+
+    ```bash
+    npx @wraps.dev/cli email domains verify -d yourapp.com
+    ```
+
+    DNS propagation typically takes a few minutes but can take up to 48 hours depending on your provider. Run a full deliverability audit at any time:
+
+    ```bash
+    npx @wraps.dev/cli email check yourapp.com
+    ```
+
+    This checks DKIM, SPF, DMARC, MX TLS, blacklists, and DNS propagation.
+
+    <Warning>
+      New SES accounts start in **sandbox mode**. In sandbox mode you can only send to verified email addresses. To send to any recipient, request production access in the [AWS SES console](https://console.aws.amazon.com/ses/home#/account). Production access typically takes 24 hours.
+    </Warning>
+  </Step>
+
+  <Step title="Install the SDK">
+    Install the `@wraps.dev/email` package in your application:
+
+    <CodeGroup>
+
+    ```bash npm
+    npm install @wraps.dev/email
+    ```
+
+    ```bash pnpm
+    pnpm add @wraps.dev/email
+    ```
+
+    ```bash yarn
+    yarn add @wraps.dev/email
+    ```
+
+    </CodeGroup>
+  </Step>
+
+  <Step title="Send your first email">
+    ```typescript
+    import { WrapsEmail } from '@wraps.dev/email';
+
+    const email = new WrapsEmail({ region: 'us-east-1' });
+
+    const result = await email.send({
+      from: 'hello@yourapp.com',
+      to: 'user@example.com',
+      subject: 'Welcome!',
+      html: '<h1>Hello from Wraps!</h1>',
+    });
+
+    console.log('Sent:', result.messageId);
+    ```
+
+    The SDK resolves AWS credentials using the default credential chain (environment variables → `~/.aws/credentials` → IAM role). No extra configuration is needed if your environment already has AWS credentials.
+  </Step>
+</Steps>
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Email SDK reference" icon="paper-plane" href="/sdk/email/overview">
+    Send with React.Email templates, attachments, and bulk sending.
+  </Card>
+  <Card title="Deliverability guide" icon="chart-line" href="/guides/deliverability">
+    Run audits, check blacklists, and improve inbox placement.
+  </Card>
+  <Card title="Inbound email" icon="inbox" href="/guides/inbound-email">
+    Receive and process incoming email with `wraps email inbound init`.
+  </Card>
+  <Card title="OIDC for Vercel" icon="shield-halved" href="/guides/oidc-vercel">
+    Authenticate from Vercel without storing AWS credentials.
+  </Card>
+</CardGroup>

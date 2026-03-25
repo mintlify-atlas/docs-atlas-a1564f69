@@ -1,0 +1,65 @@
+---
+title: 'wraps aws'
+description: 'Set up and diagnose AWS credentials for use with the Wraps CLI.'
+sidebarTitle: 'aws'
+---
+
+The `wraps aws` commands help you configure AWS credentials locally and diagnose authentication problems before running `init` or other infrastructure commands.
+
+## wraps aws setup
+
+Interactive wizard to configure AWS credentials. Guides you through creating or entering an AWS access key, choosing a region, and saving credentials to `~/.aws/credentials`.
+
+```bash
+wraps aws setup
+
+# Skip confirmation prompts
+wraps aws setup --yes
+```
+
+<ParamField path="-y, --yes" type="boolean">
+  Skip confirmation prompts during the setup flow.
+</ParamField>
+
+### What the wizard does
+
+<Steps>
+  <Step title="Detect existing credentials">
+    Checks whether credentials are already present in your environment (environment variables, `~/.aws/credentials`, or an IAM instance role).
+  </Step>
+  <Step title="Prompt for access key">
+    If no credentials are found, asks for your AWS Access Key ID and Secret Access Key.
+  </Step>
+  <Step title="Select region">
+    Prompts you to choose a default AWS region.
+  </Step>
+  <Step title="Write credentials">
+    Saves the credentials to `~/.aws/credentials` and region to `~/.aws/config`.
+  </Step>
+</Steps>
+
+<Note>
+  Wraps never stores your AWS credentials. They remain in your local `~/.aws/` directory and are used only to call AWS APIs directly from your machine.
+</Note>
+
+---
+
+## wraps aws doctor
+
+Diagnose common AWS configuration problems. Checks credential resolution, assumed role validity, region configuration, and required service access.
+
+```bash
+wraps aws doctor
+```
+
+The doctor command reports on:
+
+- Whether valid credentials are detected and which source they come from (env vars, `~/.aws/credentials`, instance role, SSO)
+- The resolved AWS account ID and IAM identity (user or role ARN)
+- Whether the credentials have expired (e.g., SSO session)
+- The configured default region
+- Any obvious permission gaps for Wraps operations
+
+<Tip>
+  Run `wraps aws doctor` before opening a support issue — it provides the context needed to diagnose credential and region problems quickly.
+</Tip>

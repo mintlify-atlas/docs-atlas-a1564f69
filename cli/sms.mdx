@@ -1,0 +1,207 @@
+---
+title: 'wraps sms'
+description: 'Deploy and manage AWS End User Messaging SMS infrastructure — phone numbers, sandbox verification, opt-outs, and lifecycle commands.'
+sidebarTitle: 'sms'
+---
+
+All SMS commands operate against your AWS account using the credentials in your environment.
+
+<Tip>
+  New AWS accounts start in SMS sandbox mode. Use `wraps sms verify-number` to add destination numbers for testing before requesting production access.
+</Tip>
+
+## wraps sms init
+
+Deploy SMS infrastructure (AWS End User Messaging phone number, EventBridge, DynamoDB, Lambda) to your AWS account.
+
+```bash
+wraps sms init
+npx @wraps.dev/cli sms init
+
+# Non-interactive with preset
+wraps sms init --provider vercel --region us-east-1 --preset production --yes
+```
+
+<ParamField path="-p, --provider" type="string">
+  Hosting provider for your application. Accepted values: `vercel`, `aws`, `railway`, `other`. Determines how IAM roles and OIDC are configured.
+</ParamField>
+
+<ParamField path="-r, --region" type="string">
+  AWS region to deploy infrastructure into. Defaults to your configured AWS region.
+</ParamField>
+
+<ParamField path="--preset" type="string">
+  Configuration preset. Accepted values: `starter`, `production`, `enterprise`, `custom`.
+
+  | Preset | Est. cost | Features |
+  |--------|-----------|----------|
+  | `starter` | ~$1/mo | Simulator phone number, basic tracking |
+  | `production` | ~$2–10/mo | Toll-free number, event tracking, message history |
+  | `enterprise` | ~$10–50/mo | Full features, link tracking, 1-year history |
+  | `custom` | varies | Configure each feature individually |
+</ParamField>
+
+<ParamField path="-y, --yes" type="boolean">
+  Skip confirmation prompts and deploy immediately.
+</ParamField>
+
+---
+
+## wraps sms status
+
+Display the current state of your SMS infrastructure — phone number, configuration set, region, and resource ARNs.
+
+```bash
+wraps sms status
+wraps sms status --account 123456789012
+```
+
+<ParamField path="--account" type="string">
+  AWS account ID to look up. Defaults to the account resolved from your current credentials.
+</ParamField>
+
+---
+
+## wraps sms test
+
+Send a test SMS message to verify your infrastructure is working.
+
+```bash
+wraps sms test --to +14155551234 --message "Hello from Wraps!"
+```
+
+<Note>
+  In sandbox mode, the destination number must be verified first with `wraps sms verify-number`.
+</Note>
+
+<ParamField path="--to" type="string">
+  Destination phone number in E.164 format (e.g., `+14155551234`).
+</ParamField>
+
+<ParamField path="--message" type="string">
+  Text content of the message to send.
+</ParamField>
+
+---
+
+## wraps sms verify-number
+
+Manage verified destination phone numbers for sandbox testing. In sandbox mode, you can only send to numbers you have verified.
+
+```bash
+# Start verification for a number (sends SMS code)
+wraps sms verify-number --phoneNumber +14155551234
+
+# Submit the verification code
+wraps sms verify-number --phoneNumber +14155551234 --code 123456
+
+# List all verified numbers
+wraps sms verify-number --list
+
+# Delete a verified number
+wraps sms verify-number --phoneNumber +14155551234 --delete
+
+# Resend the verification code
+wraps sms verify-number --phoneNumber +14155551234 --resend
+```
+
+<ParamField path="--phoneNumber" type="string">
+  Phone number to verify, in E.164 format (e.g., `+14155551234`).
+</ParamField>
+
+<ParamField path="--code" type="string">
+  Verification code received via SMS. Provide this to complete verification.
+</ParamField>
+
+<ParamField path="--list" type="boolean">
+  List all currently verified destination phone numbers.
+</ParamField>
+
+<ParamField path="--delete" type="boolean">
+  Remove a verified number. Use with `--phoneNumber`.
+</ParamField>
+
+<ParamField path="--resend" type="boolean">
+  Resend the verification SMS to the specified number.
+</ParamField>
+
+---
+
+## wraps sms upgrade
+
+Add features to an existing SMS deployment without redeploying from scratch.
+
+```bash
+wraps sms upgrade
+wraps sms upgrade --region us-east-1 --yes
+```
+
+<ParamField path="-r, --region" type="string">
+  AWS region of the deployment to upgrade.
+</ParamField>
+
+<ParamField path="-y, --yes" type="boolean">
+  Skip confirmation prompts.
+</ParamField>
+
+---
+
+## wraps sms register
+
+Submit toll-free number registration with AWS. Required before sending production SMS from a toll-free number. Registration typically takes up to 15 business days.
+
+```bash
+wraps sms register
+wraps sms register --region us-east-1
+```
+
+<Note>
+  Toll-free registration is required by carriers before you can send to most destinations. Messages sent from an unregistered toll-free number may be filtered or blocked.
+</Note>
+
+<ParamField path="-r, --region" type="string">
+  AWS region of the SMS deployment.
+</ParamField>
+
+---
+
+## wraps sms sync
+
+Sync infrastructure state with the current configuration. Use this to retry failed SDK resource creation (phone pools, event destinations, protect configuration) after an interrupted `init`.
+
+```bash
+wraps sms sync
+wraps sms sync --region us-east-1 --yes
+```
+
+<ParamField path="-r, --region" type="string">
+  AWS region of the deployment to sync.
+</ParamField>
+
+<ParamField path="-y, --yes" type="boolean">
+  Skip confirmation prompts.
+</ParamField>
+
+---
+
+## wraps sms destroy
+
+Remove all SMS infrastructure deployed by Wraps from your AWS account.
+
+```bash
+wraps sms destroy
+wraps sms destroy --force
+wraps sms destroy --preview
+```
+
+<Warning>
+  This is irreversible. Phone numbers, configuration sets, DynamoDB history tables, and Lambda functions created by Wraps will be deleted.
+</Warning>
+
+<ParamField path="-f, --force" type="boolean">
+  Skip the confirmation prompt.
+</ParamField>
+
+<ParamField path="--preview" type="boolean">
+  Show which resources would be deleted without deleting them.
+</ParamField>

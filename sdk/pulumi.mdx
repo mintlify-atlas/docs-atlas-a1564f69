@@ -1,0 +1,328 @@
+---
+title: 'Pulumi'
+description: 'Deploy Wraps email infrastructure as part of your Pulumi program using the @wraps.dev/pulumi component.'
+---
+
+The `@wraps.dev/pulumi` package provides a `WrapsEmail` Pulumi ComponentResource that deploys SES infrastructure — IAM roles, configuration sets, event pipelines, and DNS records — directly into your Pulumi stack. Use it when you manage your AWS infrastructure with Pulumi.
+
+<Tip>
+  If you prefer to deploy infrastructure with a single command rather than managing it in code, use the [CLI](/cli/email) instead. Both approaches deploy identical resources.
+</Tip>
+
+## Installation
+
+```bash
+npm install @wraps.dev/pulumi
+```
+
+The package requires `@pulumi/pulumi` and `@pulumi/aws`, which your Pulumi project already provides:
+
+```bash
+npm install @pulumi/pulumi @pulumi/aws
+```
+
+## Prerequisites
+
+- Node.js 20+
+- Pulumi 3.x CLI installed
+- `@pulumi/aws` 6.x or 7.x
+- AWS credentials configured
+
+## Quick start
+
+```typescript
+import { WrapsEmail } from '@wraps.dev/pulumi';
+
+// Minimal: Vercel OIDC
+const email = new WrapsEmail('email', {
+  vercel: {
+    teamSlug: 'my-team',
+    projectName: 'my-app',
+  },
+});
+
+// Export the role ARN to set as an environment variable in Vercel
+export const roleArn = email.roleArn;
+export const configSetName = email.configSetName;
+```
+
+Deploy with:
+
+```bash
+pulumi up
+```
+
+---
+
+## Configuration options
+
+### Authentication
+
+<ParamField body="vercel" type="VercelOIDCConfig">
+  Vercel OIDC configuration. Mutually exclusive with `oidc`.
+
+  <Expandable title="VercelOIDCConfig fields">
+    <ParamField body="teamSlug" type="string" required>
+      Your Vercel team slug.
+    </ParamField>
+    <ParamField body="projectName" type="string" required>
+      Your Vercel project name.
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+<ParamField body="oidc" type="OIDCConfig">
+  Custom OIDC provider for GitHub Actions, GitLab CI, or other OIDC-compatible platforms. Mutually exclusive with `vercel`.
+
+  <Expandable title="OIDCConfig fields">
+    <ParamField body="providerUrl" type="string" required>
+      The OIDC provider URL, e.g. `https://token.actions.githubusercontent.com`.
+    </ParamField>
+    <ParamField body="audience" type="string" required>
+      The audience claim, e.g. `sts.amazonaws.com`.
+    </ParamField>
+    <ParamField body="subjectPattern" type="string" required>
+      Subject pattern to restrict which tokens can assume the role.
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+### Domain
+
+<ParamField body="domain" type="string">
+  Primary sending domain. Creates an SES domain identity with DKIM. DKIM tokens are exported as stack outputs for DNS configuration.
+</ParamField>
+
+<ParamField body="dns" type="DNSConfig">
+  DNS provider configuration for automatic record creation. Supports Route53, Cloudflare, and Vercel.
+
+  <Expandable title="Provider examples">
+    ```typescript
+    // Route53
+    dns: { provider: 'route53', hostedZoneId: 'Z1234567890' }
+
+    // Cloudflare
+    dns: { provider: 'cloudflare', zoneId: 'abc123', apiToken: pulumi.secret('token') }
+
+    // Vercel
+    dns: { provider: 'vercel', apiToken: pulumi.secret('token'), teamId: 'team_xxx' }
+    ```
+  </Expandable>
+</ParamField>
+
+<ParamField body="mailFromSubdomain" type="string" default="mail">
+  Subdomain for the MAIL FROM domain. Combined with `domain` — e.g. `mail` + `example.com` → `mail.example.com`.
+</ParamField>
+
+### Open/click tracking
+
+<ParamField body="tracking" type="TrackingConfig">
+  Open and click tracking configuration.
+
+  <Expandable title="TrackingConfig fields">
+    <ParamField body="enabled" type="boolean" default="true">
+      Enable open and click tracking.
+    </ParamField>
+    <ParamField body="opens" type="boolean" default="true">
+      Track email opens.
+    </ParamField>
+    <ParamField body="clicks" type="boolean" default="true">
+      Track link clicks.
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+### Event tracking
+
+<ParamField body="events" type="EventsConfig">
+  Enables the event pipeline: EventBridge → SQS → Lambda → DynamoDB.
+
+  <Expandable title="EventsConfig fields">
+    <ParamField body="types" type="SESEventType[]">
+      Event types to capture. Options: `SEND`, `DELIVERY`, `BOUNCE`, `COMPLAINT`, `OPEN`, `CLICK`, `RENDERING_FAILURE`, `DELIVERY_DELAY`, `SUBSCRIPTION`.
+    </ParamField>
+    <ParamField body="storeHistory" type="boolean" default="true">
+      Persist events to a DynamoDB table.
+    </ParamField>
+    <ParamField body="retention" type="string" default="90days">
+      History retention period. One of `7days`, `30days`, `90days`, `6months`, `1year`, `unlimited`.
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+### Email settings
+
+<ParamField body="reputationMetrics" type="boolean" default="true">
+  Enable SES reputation metrics in CloudWatch.
+</ParamField>
+
+<ParamField body="tlsRequired" type="boolean" default="false">
+  Require TLS for all outbound connections.
+</ParamField>
+
+<ParamField body="sendingEnabled" type="boolean" default="true">
+  Enable sending on the SES configuration set.
+</ParamField>
+
+<ParamField body="dedicatedIp" type="boolean" default="false">
+  Provision a dedicated sending IP address. Adds approximately $25/month to AWS costs.
+</ParamField>
+
+<ParamField body="suppressionList" type="SuppressionListConfig">
+  Bounce and complaint suppression.
+
+  <Expandable title="SuppressionListConfig fields">
+    <ParamField body="enabled" type="boolean" default="true">
+      Enable automatic suppression.
+    </ParamField>
+    <ParamField body="reasons" type="SuppressionReason[]" default="['BOUNCE', 'COMPLAINT']">
+      Events that trigger suppression.
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+### SMTP
+
+<ParamField body="smtp" type="SMTPConfig">
+  Create an IAM user with SMTP credentials for legacy systems.
+
+  <Expandable title="SMTPConfig fields">
+    <ParamField body="enabled" type="boolean" required>
+      Set to `true` to provision SMTP credentials.
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+### Transform functions
+
+<ParamField body="transform" type="TransformFunctions">
+  Escape hatch to customize any underlying Pulumi resource before creation. Each function receives the default resource args and returns modified args.
+
+  ```typescript
+  const email = new WrapsEmail('email', {
+    // ...
+    transform: {
+      // Switch DynamoDB to provisioned billing
+      table: (args) => ({ ...args, billingMode: 'PROVISIONED' }),
+      // Increase Lambda memory
+      lambda: (args) => ({ ...args, memorySize: 1024 }),
+    },
+  });
+  ```
+
+  Available transform keys: `role`, `oidcProvider`, `configSet`, `domainIdentity`, `table`, `queue`, `dlq`, `lambda`, `eventRule`, `certificate`, `distribution`.
+</ParamField>
+
+### Tags
+
+<ParamField body="tags" type="Record<string, string>">
+  Tags to apply to all provisioned resources. Merged with the default `ManagedBy: wraps-pulumi` tag.
+</ParamField>
+
+---
+
+## Outputs
+
+All outputs are `pulumi.Output<T>` and can be exported from your Pulumi program or passed to other resources.
+
+| Output | Type | Description |
+|---|---|---|
+| `roleArn` | `Output<string>` | IAM role ARN for SDK authentication |
+| `region` | `Output<string>` | AWS region |
+| `configSetName` | `Output<string>` | SES configuration set name |
+| `domain` | `Output<string \| undefined>` | Verified domain (if configured) |
+| `mailFromDomain` | `Output<string \| undefined>` | MAIL FROM domain (if configured) |
+| `dkimTokens` | `Output<string[] \| undefined>` | DKIM tokens for DNS configuration |
+| `tableName` | `Output<string \| undefined>` | DynamoDB table name (if history enabled) |
+| `queueUrl` | `Output<string \| undefined>` | SQS queue URL (if events enabled) |
+| `dlqUrl` | `Output<string \| undefined>` | SQS dead-letter queue URL |
+| `lambdaArn` | `Output<string \| undefined>` | Lambda function ARN (if history enabled) |
+| `customTrackingDomain` | `Output<string \| undefined>` | Custom tracking domain (if configured) |
+| `httpsTrackingEnabled` | `Output<boolean>` | Whether HTTPS tracking is enabled |
+| `cloudFrontDomain` | `Output<string \| undefined>` | CloudFront distribution domain (if HTTPS tracking enabled) |
+| `acmCertificateValidationRecords` | `Output<Array<...> \| undefined>` | ACM certificate validation records (if HTTPS tracking enabled) |
+| `archiveArn` | `Output<string \| undefined>` | Mail Manager archive ARN (if archiving enabled) |
+| `archivingEnabled` | `Output<boolean>` | Whether archiving is enabled |
+| `smtpUserArn` | `Output<string \| undefined>` | SMTP IAM user ARN (if SMTP enabled) |
+| `smtpEndpoint` | `Output<string \| undefined>` | SMTP endpoint (if SMTP enabled) |
+| `smtpUsername` | `Output<string \| undefined>` | SMTP username — store securely |
+| `smtpPassword` | `Output<string \| undefined>` | SMTP password — store securely |
+| `envVars` | `Output<{ WRAPS_AWS_ROLE_ARN, WRAPS_AWS_REGION, WRAPS_CONFIG_SET? }>` | Convenience object with all env vars |
+
+<Warning>
+  `smtpUsername` and `smtpPassword` are shown once in `pulumi up` output. Store them in a secrets manager immediately — they cannot be retrieved again without rotating the access key.
+</Warning>
+
+---
+
+## Accessing underlying resources
+
+All Pulumi resources are accessible via `.nodes` for advanced use cases:
+
+```typescript
+const email = new WrapsEmail('email', { /* ... */ });
+
+// Always present
+email.nodes.role;       // aws.iam.Role
+email.nodes.configSet;  // aws.ses.ConfigurationSet
+
+// Present when events are configured
+email.nodes.table;     // aws.dynamodb.Table
+email.nodes.queue;     // aws.sqs.Queue
+email.nodes.dlq;       // aws.sqs.Queue
+email.nodes.lambda;    // aws.lambda.Function
+email.nodes.eventRule; // aws.cloudwatch.EventRule
+
+// Present when OIDC is configured
+email.nodes.oidcProvider; // aws.iam.OpenIdConnectProvider
+
+// Present when domain is configured
+email.nodes.domainIdentity; // aws.ses.DomainIdentity
+email.nodes.domainDkim;     // aws.ses.DomainDkim
+
+// Present when SMTP is enabled
+email.nodes.smtpUser;      // aws.iam.User
+email.nodes.smtpAccessKey; // aws.iam.AccessKey
+```
+
+---
+
+## Full example program
+
+```typescript
+import * as pulumi from '@pulumi/pulumi';
+import { WrapsEmail } from '@wraps.dev/pulumi';
+
+const email = new WrapsEmail('email', {
+  // Vercel OIDC authentication
+  vercel: {
+    teamSlug: 'my-team',
+    projectName: 'my-app',
+  },
+
+  // Domain with automatic Route53 DNS
+  domain: 'example.com',
+  dns: { provider: 'route53', hostedZoneId: 'Z1234567890ABCDEF' },
+  mailFromSubdomain: 'mail',
+
+  // Event tracking with 90-day history
+  events: {
+    types: ['SEND', 'DELIVERY', 'BOUNCE', 'COMPLAINT', 'OPEN', 'CLICK'],
+    storeHistory: true,
+    retention: '90days',
+  },
+
+  // Tag all resources
+  tags: {
+    Environment: 'production',
+  },
+});
+
+// Export values to set as environment variables in your application
+export const roleArn = email.roleArn;
+export const region = email.region;
+export const configSetName = email.configSetName;
+
+// Or use the convenience object
+export const envVars = email.envVars;
+```

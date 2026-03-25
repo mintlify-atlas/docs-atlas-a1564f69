@@ -1,97 +1,96 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "Wraps — AWS Email, SMS & CDN, simple"
+description: "Deploy production-ready email, SMS, and CDN infrastructure to your own AWS account in under 2 minutes. You own everything."
 ---
 
-## Setting up
+Deploy email (SES), SMS, and CDN infrastructure to your AWS account with a single CLI command. No consoles. No sandbox approval essays. No vendor lock-in — your infrastructure, your data, your cloud.
 
-Get your documentation site up and running in minutes.
-
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Email quickstart" icon="envelope" href="/quickstart-email">
+    Deploy SES email infrastructure with DKIM, SPF, and DMARC in under 2 minutes.
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="SMS quickstart" icon="message-sms" href="/quickstart-sms">
+    Set up AWS End User Messaging and send your first SMS.
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="CDN quickstart" icon="globe" href="/quickstart-cdn">
+    Deploy S3 + CloudFront with a custom domain for asset delivery.
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="CLI reference" icon="terminal" href="/cli/email">
+    Full reference for every `wraps` command and flag.
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## Why Wraps?
 
-Everything you need to create world-class documentation.
+<CardGroup cols={2}>
+  <Card title="You own it" icon="shield-halved">
+    Infrastructure deploys to your AWS account. Data never leaves your cloud. If Wraps disappeared tomorrow, your email keeps working.
+  </Card>
+  <Card title="2-minute setup" icon="bolt">
+    One CLI command. No AWS console spelunking. No long sandbox approval essays.
+  </Card>
+  <Card title="AWS pricing" icon="tag">
+    Pay AWS directly for sending at $0.10 per 1,000 emails. No middleman markup.
+  </Card>
+  <Card title="Real developer experience" icon="code">
+    TypeScript SDKs, visual templates, real-time analytics, and interactive dashboard.
+  </Card>
+</CardGroup>
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
-  </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
-  </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
-  </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
+## What gets deployed
 
-## Need inspiration?
+One command creates all of this in your AWS account:
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+- **SES** — Domain verification, DKIM, SPF, DMARC
+- **EventBridge + SQS** — Real-time event tracking (bounces, opens, clicks, deliveries)
+- **DynamoDB** — Email event history with configurable retention
+- **Lambda** — Event processing and webhook handling
+- **IAM** — Least-privilege roles with OIDC support (Vercel, AWS native)
+
+All resources are namespaced with `wraps-email-*` and tagged `ManagedBy: wraps-cli`.
+
+## Get started
+
+<Steps>
+  <Step title="Install the CLI">
+    No install required — use `npx` to run directly, or install globally.
+
+    ```bash
+    npx @wraps.dev/cli email init
+    ```
+  </Step>
+  <Step title="Deploy infrastructure">
+    The CLI walks you through selecting a region, domain, and configuration preset. Infrastructure is ready in about 2 minutes.
+  </Step>
+  <Step title="Install the SDK and send">
+    ```bash
+    npm install @wraps.dev/email
+    ```
+
+    ```typescript
+    import { WrapsEmail } from '@wraps.dev/email';
+
+    const email = new WrapsEmail();
+    await email.send({
+      from: 'hello@yourapp.com',
+      to: 'user@example.com',
+      subject: 'Welcome!',
+      html: '<h1>Hello from Wraps!</h1>',
+    });
+    ```
+  </Step>
+</Steps>
+
+## Explore the SDK
+
+<CardGroup cols={3}>
+  <Card title="Email SDK" icon="paper-plane" href="/sdk/email/overview">
+    Send transactional email, manage templates, and handle events.
+  </Card>
+  <Card title="SMS SDK" icon="mobile-screen" href="/sdk/sms/overview">
+    Send SMS messages and manage opt-outs programmatically.
+  </Card>
+  <Card title="IaC integrations" icon="layer-group" href="/sdk/cdk">
+    Use AWS CDK or Pulumi to manage Wraps infrastructure as code.
+  </Card>
+</CardGroup>

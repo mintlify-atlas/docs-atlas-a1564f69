@@ -1,0 +1,146 @@
+---
+title: 'wraps cdn'
+description: 'Deploy and manage AWS S3 + CloudFront CDN infrastructure — custom domains, certificates, sync, and lifecycle commands.'
+sidebarTitle: 'cdn'
+---
+
+All CDN commands operate against your AWS account using the credentials in your environment.
+
+<Tip>
+  Custom domain setup involves ACM certificate validation. Run `wraps cdn verify` to check DNS propagation and certificate status after adding DNS records.
+</Tip>
+
+## wraps cdn init
+
+Deploy CDN infrastructure (S3 bucket + CloudFront distribution) to your AWS account. Optionally configures a custom domain with an ACM certificate.
+
+```bash
+wraps cdn init
+npx @wraps.dev/cli cdn init
+
+# With a custom domain
+wraps cdn init --domain cdn.yourapp.com
+
+# Non-interactive
+wraps cdn init --provider vercel --region us-east-1 --yes
+
+# Preview changes without deploying
+wraps cdn init --preview
+```
+
+<ParamField path="-p, --provider" type="string">
+  Hosting provider for your application. Accepted values: `vercel`, `aws`, `railway`, `other`. Determines how IAM roles and OIDC are configured.
+</ParamField>
+
+<ParamField path="-r, --region" type="string">
+  AWS region to deploy the S3 bucket and supporting resources. The CloudFront distribution is always global.
+</ParamField>
+
+<ParamField path="-d, --domain" type="string">
+  Custom CDN domain (e.g., `cdn.yourapp.com`). An ACM certificate is requested automatically. You will need to add DNS validation records before the custom domain becomes active.
+</ParamField>
+
+<ParamField path="--preview" type="boolean">
+  Show a plan of all AWS resources that would be created without deploying.
+</ParamField>
+
+---
+
+## wraps cdn status
+
+Display the current state of your CDN infrastructure — S3 bucket, CloudFront distribution domain, custom domain, and configuration.
+
+```bash
+wraps cdn status
+wraps cdn status --region us-east-1
+```
+
+<ParamField path="-r, --region" type="string">
+  AWS region to inspect.
+</ParamField>
+
+---
+
+## wraps cdn verify
+
+Check the DNS records and ACM certificate status for your custom CDN domain. Use this to confirm that DNS has propagated and the certificate is validated.
+
+```bash
+wraps cdn verify
+wraps cdn verify --region us-east-1
+```
+
+<ParamField path="-r, --region" type="string">
+  AWS region of the CDN deployment.
+</ParamField>
+
+---
+
+## wraps cdn upgrade
+
+Attach a custom domain to the CloudFront distribution after the ACM certificate has been validated. Run `wraps cdn verify` first to confirm the certificate is ready.
+
+```bash
+wraps cdn upgrade
+wraps cdn upgrade --region us-east-1 --yes
+wraps cdn upgrade --preview
+```
+
+<Note>
+  This command is specifically for the two-step custom domain flow: `cdn init` requests the certificate, and `cdn upgrade` attaches the validated domain to CloudFront.
+</Note>
+
+<ParamField path="-r, --region" type="string">
+  AWS region of the deployment to upgrade.
+</ParamField>
+
+<ParamField path="-y, --yes" type="boolean">
+  Skip confirmation prompts.
+</ParamField>
+
+<ParamField path="--preview" type="boolean">
+  Show changes without applying them.
+</ParamField>
+
+---
+
+## wraps cdn sync
+
+Sync the deployed CDN infrastructure with the current configuration stored in local metadata. Use this to re-apply configuration after manual drift or to pick up config changes.
+
+```bash
+wraps cdn sync
+wraps cdn sync --region us-east-1
+```
+
+<ParamField path="-r, --region" type="string">
+  AWS region of the deployment to sync.
+</ParamField>
+
+---
+
+## wraps cdn destroy
+
+Remove all CDN infrastructure deployed by Wraps from your AWS account — S3 bucket, CloudFront distribution, and ACM certificate.
+
+```bash
+wraps cdn destroy
+wraps cdn destroy --force
+wraps cdn destroy --preview
+```
+
+<Warning>
+  This is irreversible. The S3 bucket and all its contents will be deleted. The CloudFront distribution and any associated ACM certificates will also be removed.
+</Warning>
+
+<ParamField path="-f, --force" type="boolean">
+  Skip the confirmation prompt.
+</ParamField>
+
+<ParamField path="-r, --region" type="string">
+  AWS region of the deployment to destroy.
+</ParamField>
+
+<ParamField path="--preview" type="boolean">
+  Show which resources would be deleted without deleting them.
+</ParamField>

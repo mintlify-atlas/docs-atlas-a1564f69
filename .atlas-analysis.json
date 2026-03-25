@@ -1,0 +1,134 @@
+{
+  "projectType": "cli-tool",
+  "projectName": "Wraps",
+  "projectDescription": "A CLI and TypeScript SDK that deploys production-ready email (SES), SMS, and CDN infrastructure to your own AWS account in under 2 minutes.",
+  "theme": "luma",
+  "primaryColor": "#595959",
+  "lightColor": "#7c7c7c",
+  "darkColor": "#070707",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart-email",
+              "quickstart-sms",
+              "quickstart-cdn"
+            ]
+          },
+          {
+            "group": "CLI Reference",
+            "pages": [
+              "cli/email",
+              "cli/sms",
+              "cli/cdn",
+              "cli/aws",
+              "cli/global"
+            ]
+          },
+          {
+            "group": "Guides",
+            "pages": [
+              "guides/aws-credentials",
+              "guides/domain-setup",
+              "guides/oidc-vercel",
+              "guides/deliverability",
+              "guides/inbound-email"
+            ]
+          },
+          {
+            "group": "Configuration",
+            "pages": [
+              "configuration/presets",
+              "configuration/telemetry"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "SDK Reference",
+        "groups": [
+          {
+            "group": "Email SDK",
+            "pages": [
+              "sdk/email/overview",
+              "sdk/email/sending",
+              "sdk/email/templates",
+              "sdk/email/error-handling"
+            ]
+          },
+          {
+            "group": "SMS SDK",
+            "pages": [
+              "sdk/sms/overview",
+              "sdk/sms/sending",
+              "sdk/sms/opt-outs"
+            ]
+          },
+          {
+            "group": "IaC Integrations",
+            "pages": [
+              "sdk/cdk",
+              "sdk/pulumi"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Deploy email infrastructure (SES, DynamoDB, Lambda, EventBridge) with one CLI command",
+    "SMS infrastructure via AWS End User Messaging with toll-free number support",
+    "CDN deployment with S3 + CloudFront and custom domain support",
+    "TypeScript SDK for sending email and SMS programmatically",
+    "OIDC authentication for Vercel, EKS, and GitHub Actions — no stored credentials",
+    "Real-time event tracking: bounces, opens, clicks, deliveries",
+    "Email deliverability audit: DKIM, SPF, DMARC, blacklist checks",
+    "AWS CDK and Pulumi IaC integrations",
+    "Infrastructure deploys to customer's own AWS account — zero data leaves their cloud",
+    "Configuration presets: starter, production, enterprise"
+  ],
+  "publicApiSurface": [
+    "wraps email init",
+    "wraps email connect",
+    "wraps email status",
+    "wraps email check [domain]",
+    "wraps email verify",
+    "wraps email domains add/list/get-dkim/verify/remove",
+    "wraps email inbound init/status/verify/test/destroy",
+    "wraps email upgrade",
+    "wraps email destroy",
+    "wraps sms init",
+    "wraps sms status",
+    "wraps sms test",
+    "wraps sms verify-number",
+    "wraps sms register",
+    "wraps sms destroy",
+    "wraps cdn init",
+    "wraps cdn status",
+    "wraps cdn verify",
+    "wraps cdn upgrade",
+    "wraps cdn destroy",
+    "wraps aws setup",
+    "wraps aws doctor",
+    "wraps status",
+    "wraps destroy",
+    "wraps console",
+    "wraps permissions",
+    "wraps telemetry",
+    "@wraps.dev/email WrapsEmail.send()",
+    "@wraps.dev/email WrapsEmail.sendTemplate()",
+    "@wraps.dev/email WrapsEmail.sendBulkTemplate()",
+    "@wraps.dev/email WrapsEmail.templates.create/get/list/update/delete()",
+    "@wraps.dev/sms WrapsSMS.send()",
+    "@wraps.dev/sms WrapsSMS.sendBatch()",
+    "@wraps.dev/sms WrapsSMS.optOuts.check/add/remove()",
+    "@wraps.dev/sms WrapsSMS.numbers.list()",
+    "@wraps.dev/cdk WrapsEmailStack (AWS CDK construct)",
+    "@wraps.dev/pulumi WrapsEmailComponent (Pulumi component)"
+  ]
+}

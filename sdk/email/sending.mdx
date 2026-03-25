@@ -1,0 +1,154 @@
+---
+title: "Sending email"
+description: "Send HTML, plain text, React Email, and attachment-based emails using the send() method."
+---
+
+The `send()` method dispatches a single email through your SES infrastructure. It returns a `messageId` on success.
+
+## Basic usage
+
+```typescript
+import { WrapsEmail } from '@wraps.dev/email';
+
+const email = new WrapsEmail({ region: 'us-east-1' });
+
+const result = await email.send({
+  from: 'hello@yourapp.com',
+  to: 'user@example.com',
+  subject: 'Welcome!',
+  html: '<h1>Hello from Wraps!</h1>',
+});
+
+console.log('Sent:', result.messageId);
+```
+
+## Examples
+
+<Tabs>
+  <Tab title="HTML">
+    ```typescript
+    await email.send({
+      from: 'hello@yourapp.com',
+      to: 'user@example.com',
+      subject: 'Welcome!',
+      html: '<h1>Hello from Wraps!</h1>',
+    });
+    ```
+  </Tab>
+  <Tab title="React Email">
+    ```typescript
+    import { WrapsEmail } from '@wraps.dev/email';
+    import { WelcomeEmail } from './emails/Welcome';
+
+    const email = new WrapsEmail();
+
+    await email.send({
+      from: 'hello@yourapp.com',
+      to: 'user@example.com',
+      subject: 'Welcome!',
+      react: <WelcomeEmail name="Alice" />,
+    });
+    ```
+  </Tab>
+  <Tab title="With attachments">
+    ```typescript
+    await email.send({
+      from: 'hello@yourapp.com',
+      to: 'user@example.com',
+      subject: 'Your Invoice',
+      html: '<p>Invoice attached.</p>',
+      attachments: [
+        {
+          filename: 'invoice.pdf',
+          content: pdfBuffer, // Buffer or base64 string
+          contentType: 'application/pdf',
+        },
+      ],
+    });
+    ```
+  </Tab>
+  <Tab title="Multiple recipients">
+    ```typescript
+    await email.send({
+      from: 'hello@yourapp.com',
+      to: ['alice@example.com', 'bob@example.com'],
+      cc: 'manager@example.com',
+      replyTo: 'support@yourapp.com',
+      subject: 'Team update',
+      html: '<p>See attached for details.</p>',
+    });
+    ```
+  </Tab>
+</Tabs>
+
+## Parameters
+
+<ParamField body="from" type="string" required>
+  Sender email address. Must be a domain or address verified in SES. Use the format `'hello@yourapp.com'` or `'Your App <hello@yourapp.com>'`.
+</ParamField>
+
+<ParamField body="to" type="string | string[]" required>
+  Recipient email address or array of addresses.
+</ParamField>
+
+<ParamField body="subject" type="string" required>
+  Email subject line.
+</ParamField>
+
+<ParamField body="html" type="string">
+  HTML body content. Provide `html`, `text`, or `react` — at least one is required.
+</ParamField>
+
+<ParamField body="text" type="string">
+  Plain text body content. Recommended alongside `html` for email clients that do not render HTML.
+</ParamField>
+
+<ParamField body="react" type="ReactElement">
+  A React Email component. The SDK renders it to HTML before sending. Requires `react` and `@react-email/render` to be installed in your project.
+</ParamField>
+
+<ParamField body="attachments" type="object[]">
+  File attachments to include.
+
+  <Expandable title="attachment properties">
+    <ParamField body="filename" type="string" required>
+      File name shown in the email client (e.g. `'invoice.pdf'`).
+    </ParamField>
+    <ParamField body="content" type="Buffer | string" required>
+      File content as a `Buffer` or base64-encoded string.
+    </ParamField>
+    <ParamField body="contentType" type="string" required>
+      MIME type of the attachment (e.g. `'application/pdf'`, `'image/png'`).
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+<ParamField body="replyTo" type="string">
+  Reply-to email address. Defaults to the `from` address if not set.
+</ParamField>
+
+<ParamField body="cc" type="string | string[]">
+  CC recipient email address or array of addresses.
+</ParamField>
+
+<ParamField body="bcc" type="string | string[]">
+  BCC recipient email address or array of addresses.
+</ParamField>
+
+## Return value
+
+`send()` returns a promise that resolves to:
+
+<ResponseField name="messageId" type="string">
+  The SES message ID assigned to the sent email. Use this for tracking and debugging.
+</ResponseField>
+
+## Notes
+
+<Note>
+  The `from` address must belong to a domain verified in SES. Run `wraps email domains verify -d yourdomain.com` to check verification status.
+</Note>
+
+<Note>
+  If your SES account is in sandbox mode, you can only send to verified email addresses. Request production access in the AWS console to send to any recipient.
+</Note>

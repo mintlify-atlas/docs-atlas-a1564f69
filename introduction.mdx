@@ -1,0 +1,63 @@
+---
+title: 'Introduction'
+description: 'Deploy production-ready email, SMS, and CDN infrastructure to your own AWS account in under 2 minutes.'
+---
+
+Wraps is a CLI and TypeScript SDK that deploys AWS email (SES), SMS (End User Messaging), and CDN (S3 + CloudFront) infrastructure directly to your AWS account. One command. No consoles. No vendor lock-in.
+
+## What Wraps deploys
+
+<CardGroup cols={3}>
+  <Card title="Email" icon="envelope" href="/quickstart-email">
+    SES with DKIM, SPF, DMARC, event tracking, and bounce suppression.
+  </Card>
+  <Card title="SMS" icon="message-sms" href="/quickstart-sms">
+    AWS End User Messaging with toll-free numbers, opt-out management, and delivery tracking.
+  </Card>
+  <Card title="CDN" icon="globe" href="/quickstart-cdn">
+    S3 + CloudFront with optional custom domain and SSL certificate.
+  </Card>
+</CardGroup>
+
+## Why Wraps?
+
+- **You own it** — Infrastructure deploys to your AWS account. Data never leaves your cloud. If Wraps disappeared tomorrow, your email keeps working.
+- **2-minute setup** — One CLI command. No AWS console spelunking. No long sandbox approval essays.
+- **AWS pricing** — Pay AWS directly for sending. No middleman markup. Email costs $0.10 per 1,000 messages at AWS SES rates.
+- **Real developer experience** — TypeScript SDKs, visual templates, real-time analytics, and an interactive local dashboard.
+
+## Infrastructure deployed
+
+Running `wraps email init` creates all of this in your AWS account:
+
+| Resource | Purpose |
+|----------|---------|
+| **SES** | Domain verification, DKIM, SPF, DMARC |
+| **EventBridge + SQS** | Real-time event tracking (bounces, opens, clicks, deliveries) |
+| **DynamoDB** | Email event history with configurable retention |
+| **Lambda** | Event processing and webhook handling |
+| **IAM** | Least-privilege roles with OIDC support (Vercel, AWS native) |
+
+All resources are namespaced with `wraps-email-*` and tagged `ManagedBy: wraps-cli`.
+
+## Prerequisites
+
+- **Node.js 20+**
+- **AWS credentials configured** — via `aws configure`, environment variables, or an IAM role. See the [AWS credentials guide](/guides/aws-credentials).
+
+## Get started
+
+<CardGroup cols={2}>
+  <Card title="Email quickstart" icon="envelope" href="/quickstart-email">
+    Deploy SES infrastructure and send your first transactional email.
+  </Card>
+  <Card title="SMS quickstart" icon="message-sms" href="/quickstart-sms">
+    Deploy AWS End User Messaging and send your first SMS.
+  </Card>
+  <Card title="CDN quickstart" icon="globe" href="/quickstart-cdn">
+    Deploy S3 + CloudFront for fast global asset delivery.
+  </Card>
+  <Card title="CLI reference" icon="terminal" href="/cli/email">
+    Full reference for every `wraps` command and flag.
+  </Card>
+</CardGroup>

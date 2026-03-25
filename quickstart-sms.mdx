@@ -1,0 +1,165 @@
+---
+title: 'SMS quickstart'
+description: 'Deploy AWS End User Messaging infrastructure to your AWS account and send your first SMS in minutes.'
+---
+
+This guide walks you through deploying Wraps SMS infrastructure and sending your first text message.
+
+## Prerequisites
+
+- Node.js 20+
+- AWS credentials configured ([guide](/guides/aws-credentials))
+- A phone number to test with (in E.164 format, e.g., `+14155551234`)
+
+## What gets deployed
+
+Running `wraps sms init` creates the following resources in your AWS account:
+
+| Resource | Details |
+|----------|---------|
+| **Phone number** | Simulator, toll-free, or 10DLC depending on preset |
+| **Configuration set** | Named `wraps-sms-config` with delivery tracking |
+| **Phone pool** | Groups numbers for sending |
+| **Opt-out list** | Manages opt-out compliance automatically |
+| **Protect configuration** | Fraud protection with country-level allow/block lists |
+| **SNS topic + SQS queue** | Event routing for delivery receipts |
+| **DynamoDB table** | Message history (production and enterprise presets) |
+| **IAM role** | Least-privilege role for SDK access |
+
+## Configuration presets
+
+| Preset | Estimated cost | Features |
+|--------|---------------|----------|
+| `starter` | ~$1/mo | Simulator phone number, basic tracking |
+| `production` | ~$2–10/mo | Toll-free number, event tracking, message history |
+| `enterprise` | ~$10–50/mo | Full features, link tracking, 1-year history |
+
+SMS sending costs ~$0.00849/segment + carrier fees (AWS End User Messaging pricing), billed directly by AWS.
+
+<Steps>
+  <Step title="Deploy infrastructure">
+    Run the following command. No install required.
+
+    ```bash
+    npx @wraps.dev/cli sms init
+    ```
+
+    The CLI will prompt you for:
+    - **Hosting provider** — Vercel, AWS, Railway, or other
+    - **AWS region** — defaults to your configured region
+    - **Configuration preset** — starter, production, or enterprise
+    - **Allowed countries** — for fraud protection (blocks SMS to unlisted countries)
+
+    To skip prompts and use a specific preset:
+
+    ```bash
+    npx @wraps.dev/cli sms init --preset production --yes
+    ```
+
+    Deployment takes about 2–3 minutes. When complete, the CLI prints your phone number, configuration set name, and IAM role ARN.
+
+    <Note>
+      The `starter` preset provisions a **simulator** phone number for testing only. It supports 100 messages/day and does not require carrier registration. Upgrade to `production` for a real toll-free number.
+    </Note>
+  </Step>
+
+  <Step title="Verify a destination number">
+    New AWS accounts start in sandbox mode. In sandbox mode you can only send to phone numbers you have explicitly verified.
+
+    Verify a destination number:
+
+    ```bash
+    npx @wraps.dev/cli sms verify-number --phoneNumber +14155551234
+    ```
+
+    AWS sends a verification code to that number via SMS. Once you receive it:
+
+    ```bash
+    npx @wraps.dev/cli sms verify-number --phoneNumber +14155551234 --code 123456
+    ```
+
+    List all verified numbers at any time:
+
+    ```bash
+    npx @wraps.dev/cli sms verify-number --list
+    ```
+  </Step>
+
+  <Step title="Send a test SMS">
+    Send a test message using the CLI:
+
+    ```bash
+    npx @wraps.dev/cli sms test --to +14155551234 --message "Hello from Wraps!"
+    ```
+
+    If the message is delivered, you'll see a success message with the message ID.
+  </Step>
+
+  <Step title="Install the SDK">
+    Install the `@wraps.dev/sms` package in your application:
+
+    <CodeGroup>
+
+    ```bash npm
+    npm install @wraps.dev/sms
+    ```
+
+    ```bash pnpm
+    pnpm add @wraps.dev/sms
+    ```
+
+    ```bash yarn
+    yarn add @wraps.dev/sms
+    ```
+
+    </CodeGroup>
+  </Step>
+
+  <Step title="Send your first SMS">
+    ```typescript
+    import { WrapsSMS } from '@wraps.dev/sms';
+
+    const sms = new WrapsSMS();
+
+    const result = await sms.send({
+      to: '+14155551234',
+      message: 'Your verification code is 123456',
+    });
+
+    console.log('Sent:', result.messageId);
+    ```
+
+    The SDK uses the default AWS credential chain. No extra configuration is needed if your environment already has credentials.
+  </Step>
+</Steps>
+
+## Production readiness
+
+Before sending to real users:
+
+1. **Request production access** in the AWS End User Messaging console to exit sandbox mode.
+2. **Register your toll-free number** (required for production use, takes ~15 days):
+   ```bash
+   npx @wraps.dev/cli sms register
+   ```
+3. **Check SMS status** to confirm your number and configuration:
+   ```bash
+   npx @wraps.dev/cli sms status
+   ```
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="SMS SDK reference" icon="mobile-screen" href="/sdk/sms/overview">
+    Batch sending, opt-out management, and error handling.
+  </Card>
+  <Card title="Opt-out management" icon="user-slash" href="/sdk/sms/opt-outs">
+    Check, add, and remove opt-outs programmatically.
+  </Card>
+  <Card title="CLI SMS reference" icon="terminal" href="/cli/sms">
+    Full reference for every `wraps sms` command and flag.
+  </Card>
+  <Card title="AWS credentials" icon="key" href="/guides/aws-credentials">
+    Configure credentials for local development and CI/CD.
+  </Card>
+</CardGroup>

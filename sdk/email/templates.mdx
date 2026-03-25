@@ -1,0 +1,168 @@
+---
+title: "Templates"
+description: "Create reusable SES email templates with variable substitution, and send to individual or bulk recipients."
+---
+
+Wraps supports SES-native email templates. Templates are stored in AWS and referenced by name at send time. Use `{{variable}}` syntax to inject dynamic data.
+
+## Create a template
+
+```typescript
+import { WrapsEmail } from '@wraps.dev/email';
+
+const email = new WrapsEmail({ region: 'us-east-1' });
+
+await email.templates.create({
+  name: 'welcome',
+  subject: 'Welcome {{name}}!',
+  html: '<h1>Hello {{name}}</h1>',
+});
+```
+
+Template variables use double-curly-brace syntax: `{{variableName}}`. Substitution happens on the AWS side at send time.
+
+## Send with a template
+
+```typescript
+await email.sendTemplate({
+  from: 'hello@yourapp.com',
+  to: 'user@example.com',
+  template: 'welcome',
+  templateData: { name: 'Alice' },
+});
+```
+
+## Bulk send
+
+Send to up to 50 recipients in a single API call, each with their own template data.
+
+```typescript
+await email.sendBulkTemplate({
+  from: 'hello@yourapp.com',
+  template: 'weekly-digest',
+  destinations: [
+    { to: 'alice@example.com', templateData: { name: 'Alice' } },
+    { to: 'bob@example.com', templateData: { name: 'Bob' } },
+  ],
+});
+```
+
+<Note>
+  SES bulk template sends are limited to 50 destinations per call. For larger lists, split into multiple `sendBulkTemplate` calls.
+</Note>
+
+## Template CRUD
+
+```typescript
+// Retrieve a template
+const template = await email.templates.get('welcome');
+
+// List all templates
+const templates = await email.templates.list();
+
+// Update a template (pass only the fields you want to change)
+await email.templates.update({
+  name: 'welcome',
+  subject: 'New subject',
+});
+
+// Delete a template
+await email.templates.delete('welcome');
+```
+
+---
+
+## `templates.create()` parameters
+
+<ParamField body="name" type="string" required>
+  Unique template name used to reference the template when sending.
+</ParamField>
+
+<ParamField body="subject" type="string" required>
+  Subject line. Supports `{{variable}}` substitution.
+</ParamField>
+
+<ParamField body="html" type="string">
+  HTML body. Supports `{{variable}}` substitution. Provide `html` or `text` (or both).
+</ParamField>
+
+<ParamField body="text" type="string">
+  Plain text body. Supports `{{variable}}` substitution.
+</ParamField>
+
+---
+
+## `sendTemplate()` parameters
+
+<ParamField body="from" type="string" required>
+  Sender email address. Must be a SES-verified domain or address.
+</ParamField>
+
+<ParamField body="to" type="string | string[]" required>
+  Recipient email address or array of addresses.
+</ParamField>
+
+<ParamField body="template" type="string" required>
+  Name of the template to use (must already exist via `templates.create()`).
+</ParamField>
+
+<ParamField body="templateData" type="object" required>
+  Key-value pairs used to replace `{{variable}}` placeholders in the template.
+</ParamField>
+
+<ParamField body="replyTo" type="string">
+  Reply-to email address.
+</ParamField>
+
+<ParamField body="cc" type="string | string[]">
+  CC recipients.
+</ParamField>
+
+<ParamField body="bcc" type="string | string[]">
+  BCC recipients.
+</ParamField>
+
+---
+
+## `sendBulkTemplate()` parameters
+
+<ParamField body="from" type="string" required>
+  Sender email address. Must be a SES-verified domain or address.
+</ParamField>
+
+<ParamField body="template" type="string" required>
+  Name of the template to use.
+</ParamField>
+
+<ParamField body="destinations" type="object[]" required>
+  Array of up to 50 recipient objects.
+
+  <Expandable title="destination properties">
+    <ParamField body="to" type="string" required>
+      Recipient email address.
+    </ParamField>
+    <ParamField body="templateData" type="object" required>
+      Template variable values for this recipient.
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+---
+
+## `templates.update()` parameters
+
+<ParamField body="name" type="string" required>
+  Name of the template to update.
+</ParamField>
+
+<ParamField body="subject" type="string">
+  Updated subject line.
+</ParamField>
+
+<ParamField body="html" type="string">
+  Updated HTML body.
+</ParamField>
+
+<ParamField body="text" type="string">
+  Updated plain text body.
+</ParamField>

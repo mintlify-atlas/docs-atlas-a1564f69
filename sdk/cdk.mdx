@@ -1,0 +1,333 @@
+---
+title: 'AWS CDK'
+description: 'Deploy Wraps email infrastructure as part of your AWS CDK stack using the @wraps.dev/cdk construct.'
+---
+
+The `@wraps.dev/cdk` package provides a `WrapsEmail` CDK construct that deploys SES infrastructure — IAM roles, configuration sets, event pipelines, and DNS records — directly into your CDK stack. Use it when you manage your AWS infrastructure as code with CDK.
+
+<Tip>
+  If you prefer to deploy infrastructure with a single command rather than managing it in code, use the [CLI](/cli/email) instead. Both approaches deploy identical resources.
+</Tip>
+
+## Installation
+
+```bash
+npm install @wraps.dev/cdk
+```
+
+The package has peer dependencies on `aws-cdk-lib` and `constructs`, which your CDK project already provides:
+
+```bash
+npm install aws-cdk-lib constructs
+```
+
+## Prerequisites
+
+- Node.js 20+
+- AWS CDK 2.x installed and bootstrapped in your account
+- AWS credentials configured
+
+## Quick start
+
+Add `WrapsEmail` to any CDK stack. At minimum, provide an OIDC configuration so the SDK can authenticate with your infrastructure.
+
+```typescript
+import * as cdk from 'aws-cdk-lib';
+import { WrapsEmail } from '@wraps.dev/cdk';
+
+const app = new cdk.App();
+const stack = new cdk.Stack(app, 'EmailStack');
+
+// Minimal: Vercel OIDC
+const email = new WrapsEmail(stack, 'Email', {
+  vercel: {
+    teamSlug: 'my-team',
+    projectName: 'my-app',
+  },
+});
+
+// CloudFormation outputs are created automatically:
+// WrapsEmailRoleArn, WrapsEmailConfigSetName, etc.
+```
+
+Deploy with:
+
+```bash
+cdk deploy
+```
+
+---
+
+## Configuration options
+
+### Authentication
+
+<ParamField body="vercel" type="VercelOIDCConfig">
+  Vercel OIDC configuration. Mutually exclusive with `oidc`.
+
+  <Expandable title="VercelOIDCConfig fields">
+    <ParamField body="teamSlug" type="string" required>
+      Your Vercel team slug (visible in the Vercel dashboard URL).
+    </ParamField>
+    <ParamField body="projectName" type="string" required>
+      Your Vercel project name.
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+<ParamField body="oidc" type="OIDCConfig">
+  Custom OIDC provider configuration for GitHub Actions, GitLab CI, or other OIDC-compatible platforms. Mutually exclusive with `vercel`.
+
+  <Expandable title="OIDCConfig fields">
+    <ParamField body="providerUrl" type="string" required>
+      The OIDC provider URL, e.g. `https://token.actions.githubusercontent.com`.
+    </ParamField>
+    <ParamField body="audience" type="string" required>
+      The audience claim, e.g. `sts.amazonaws.com`.
+    </ParamField>
+    <ParamField body="subjectPattern" type="string" required>
+      Subject pattern to restrict which tokens can assume the role, e.g. `repo:my-org/my-repo:*`.
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+### Domain
+
+<ParamField body="domain" type="string">
+  Primary sending domain. Creates an SES domain identity with DKIM. DKIM CNAME records are output for manual DNS configuration, or automatically created if you provide `hostedZoneId`.
+</ParamField>
+
+<ParamField body="hostedZoneId" type="string">
+  Route53 hosted zone ID for your domain. When provided, the construct automatically creates DKIM, SPF, DMARC, and MAIL FROM DNS records. If omitted, DNS records are printed as CloudFormation outputs.
+</ParamField>
+
+<ParamField body="mailFromSubdomain" type="string" default="mail">
+  Subdomain for the MAIL FROM domain. Combined with `domain` — e.g. `mail` + `example.com` → `mail.example.com`. Improves deliverability.
+</ParamField>
+
+### Open/click tracking
+
+<ParamField body="tracking" type="TrackingConfig">
+  Open and click tracking configuration.
+
+  <Expandable title="TrackingConfig fields">
+    <ParamField body="enabled" type="boolean" default="true">
+      Enable open and click tracking.
+    </ParamField>
+    <ParamField body="opens" type="boolean" default="true">
+      Track email opens.
+    </ParamField>
+    <ParamField body="clicks" type="boolean" default="true">
+      Track link clicks.
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+### Event tracking
+
+<ParamField body="events" type="EventsConfig">
+  Enables the event pipeline: EventBridge → SQS → Lambda → DynamoDB. When set, email send, delivery, bounce, and complaint events are captured and optionally stored.
+
+  <Expandable title="EventsConfig fields">
+    <ParamField body="types" type="SESEventType[]">
+      Event types to capture. Options: `SEND`, `DELIVERY`, `BOUNCE`, `COMPLAINT`, `OPEN`, `CLICK`, `RENDERING_FAILURE`, `DELIVERY_DELAY`, `SUBSCRIPTION`.
+    </ParamField>
+    <ParamField body="storeHistory" type="boolean" default="true">
+      Persist events to a DynamoDB table for querying.
+    </ParamField>
+    <ParamField body="retention" type="string" default="90days">
+      How long to retain event history. One of `7days`, `30days`, `90days`, `6months`, `1year`, `unlimited`.
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+### Email settings
+
+<ParamField body="reputationMetrics" type="boolean" default="true">
+  Enable SES reputation metrics in CloudWatch.
+</ParamField>
+
+<ParamField body="tlsRequired" type="boolean" default="false">
+  Require TLS for all outbound connections.
+</ParamField>
+
+<ParamField body="sendingEnabled" type="boolean" default="true">
+  Enable sending on the SES configuration set.
+</ParamField>
+
+<ParamField body="dedicatedIp" type="boolean" default="false">
+  Provision a dedicated sending IP address. Adds approximately $25/month to AWS costs.
+</ParamField>
+
+<ParamField body="suppressionList" type="SuppressionListConfig">
+  Bounce and complaint suppression.
+
+  <Expandable title="SuppressionListConfig fields">
+    <ParamField body="enabled" type="boolean" default="true">
+      Enable automatic suppression.
+    </ParamField>
+    <ParamField body="reasons" type="SuppressionReason[]" default="['BOUNCE', 'COMPLAINT']">
+      Events that trigger suppression.
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+### SMTP
+
+<ParamField body="smtp" type="SMTPConfig">
+  Create an IAM user with SMTP credentials for legacy systems (WordPress, PHP mailers, etc.).
+
+  <Expandable title="SMTPConfig fields">
+    <ParamField body="enabled" type="boolean" required>
+      Set to `true` to provision SMTP credentials.
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+### Archiving
+
+<ParamField body="archiving" type="ArchivingConfig">
+  Archive full email content via AWS Mail Manager for compliance or debugging.
+</ParamField>
+
+### Infrastructure
+
+<ParamField body="removalPolicy" type="cdk.RemovalPolicy" default="cdk.RemovalPolicy.RETAIN">
+  Removal policy for stateful resources such as the DynamoDB history table. Defaults to `RETAIN` so infrastructure persists when the stack is deleted.
+</ParamField>
+
+<ParamField body="webhook" type="WebhookConfig">
+  Forward events to the Wraps hosted dashboard via EventBridge API Destination. Only required if you use the Wraps platform.
+</ParamField>
+
+---
+
+## Outputs
+
+The construct automatically creates CloudFormation outputs for the most commonly referenced values (`WrapsEmailRoleArn`, `WrapsEmailConfigSetName`, etc.) that you can read in your CDK app or retrieve with the AWS CLI after deploying.
+
+Access the underlying CDK resource objects directly via `.resources`:
+
+| Property | Type | Description |
+|---|---|---|
+| `resources.role` | `iam.IRole` | IAM role for SDK authentication |
+| `resources.configSet` | `ses.IConfigurationSet` | SES configuration set |
+| `resources.emailIdentity` | `ses.IEmailIdentity \| undefined` | SES email identity (if domain configured) |
+| `resources.oidcProvider` | `iam.IOpenIdConnectProvider \| undefined` | OIDC provider (if OIDC configured) |
+| `resources.table` | `dynamodb.ITable \| undefined` | DynamoDB history table (if events enabled) |
+| `resources.queue` | `sqs.IQueue \| undefined` | SQS event queue (if events configured) |
+| `resources.dlq` | `sqs.IQueue \| undefined` | SQS dead-letter queue (if events configured) |
+| `resources.eventProcessor` | `lambda.IFunction \| undefined` | Event processor Lambda (if history enabled) |
+| `resources.eventRule` | `events.IRule \| undefined` | EventBridge rule (if events configured) |
+| `resources.smtpUser` | `iam.IUser \| undefined` | SMTP IAM user (if SMTP enabled) |
+| `resources.smtpAccessKey` | `iam.AccessKey \| undefined` | SMTP access key (if SMTP enabled) |
+
+---
+
+## Grant methods
+
+The construct provides CDK-style grant methods that return `iam.Grant` for chaining.
+
+```typescript
+import * as lambda from 'aws-cdk-lib/aws-lambda';
+
+const email = new WrapsEmail(stack, 'Email', { /* ... */ });
+
+const myFunction = new lambda.Function(stack, 'MyFunction', { /* ... */ });
+
+// Grant SES send permissions scoped to this configuration set
+email.grantSend(myFunction);
+
+// Grant read access to the email history DynamoDB table
+email.grantReadHistory(myFunction);
+
+// Grant permission to consume events from the SQS queue
+email.grantConsumeEvents(myFunction);
+```
+
+<Note>
+  `grantReadHistory()` and `grantConsumeEvents()` throw if called when `events` is not configured.
+</Note>
+
+---
+
+## Accessing underlying resources
+
+All CDK constructs are accessible via `.resources` for advanced customization such as adding tags, modifying removal policies, or wiring additional IAM grants:
+
+```typescript
+const email = new WrapsEmail(stack, 'Email', { /* ... */ });
+
+// Always present
+email.resources.role;       // iam.IRole
+email.resources.configSet;  // ses.IConfigurationSet
+
+// Present when domain is configured
+email.resources.emailIdentity; // ses.IEmailIdentity
+
+// Present when events are configured
+email.resources.table;          // dynamodb.ITable
+email.resources.queue;          // sqs.IQueue
+email.resources.dlq;            // sqs.IQueue
+email.resources.eventProcessor; // lambda.IFunction
+email.resources.eventRule;      // events.IRule
+
+// Present when OIDC is configured
+email.resources.oidcProvider; // iam.IOpenIdConnectProvider
+
+// Present when SMTP is enabled
+email.resources.smtpUser;      // iam.IUser
+email.resources.smtpAccessKey; // iam.AccessKey
+```
+
+---
+
+## Full example stack
+
+```typescript
+import * as cdk from 'aws-cdk-lib';
+import * as lambda from 'aws-cdk-lib/aws-lambda';
+import { WrapsEmail } from '@wraps.dev/cdk';
+
+export class EmailStack extends cdk.Stack {
+  constructor(scope: cdk.App, id: string, props?: cdk.StackProps) {
+    super(scope, id, props);
+
+    const email = new WrapsEmail(this, 'Email', {
+      // Vercel OIDC authentication
+      vercel: {
+        teamSlug: 'my-team',
+        projectName: 'my-app',
+      },
+
+      // Domain with automatic Route53 DNS
+      domain: 'example.com',
+      hostedZoneId: 'Z1234567890ABCDEF',
+      mailFromSubdomain: 'mail',
+
+      // Event tracking with 90-day history
+      events: {
+        types: ['SEND', 'DELIVERY', 'BOUNCE', 'COMPLAINT', 'OPEN', 'CLICK'],
+        storeHistory: true,
+        retention: '90days',
+      },
+
+      // Keep history table if stack is deleted
+      removalPolicy: cdk.RemovalPolicy.RETAIN,
+    });
+
+    // Grant a Lambda function permission to send email
+    const sender = new lambda.Function(this, 'Sender', {
+      runtime: lambda.Runtime.NODEJS_22_X,
+      handler: 'index.handler',
+      code: lambda.Code.fromInline('exports.handler = () => {}'),
+      environment: {
+        WRAPS_ROLE_ARN: email.roleArn,
+        WRAPS_REGION: this.region,
+      },
+    });
+
+    email.grantSend(sender);
+  }
+}
+```

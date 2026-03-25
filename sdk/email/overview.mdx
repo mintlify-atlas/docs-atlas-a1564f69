@@ -1,0 +1,149 @@
+---
+title: "Email SDK overview"
+description: "Send transactional email from your app using the @wraps.dev/email TypeScript SDK, backed by your own AWS SES infrastructure."
+---
+
+The `@wraps.dev/email` SDK lets you send transactional email through AWS SES infrastructure that you deployed with `wraps email init`. Your AWS account owns all the resources — Wraps never stores your credentials or touches your data.
+
+<Note>
+  You must deploy email infrastructure before using this SDK. Run `npx @wraps.dev/cli email init` first.
+</Note>
+
+## Installation
+
+<CodeGroup>
+
+```bash npm
+npm install @wraps.dev/email
+```
+
+```bash yarn
+yarn add @wraps.dev/email
+```
+
+```bash pnpm
+pnpm add @wraps.dev/email
+```
+
+```bash bun
+bun add @wraps.dev/email
+```
+
+</CodeGroup>
+
+## Prerequisites
+
+- Email infrastructure deployed via `wraps email init`
+- A verified domain (run `wraps email domains verify -d yourdomain.com` to confirm)
+- AWS credentials available in your environment
+
+## Quick start
+
+```typescript
+import { WrapsEmail } from '@wraps.dev/email';
+
+const email = new WrapsEmail({ region: 'us-east-1' });
+
+const result = await email.send({
+  from: 'hello@yourapp.com',
+  to: 'user@example.com',
+  subject: 'Welcome!',
+  html: '<h1>Hello from Wraps!</h1>',
+});
+
+console.log('Sent:', result.messageId);
+```
+
+## Authentication
+
+The SDK resolves credentials using one of three methods. Use the default credential chain unless you have a specific reason to pass credentials explicitly.
+
+### 1. Default credential chain (recommended)
+
+Pass no credentials. The SDK resolves them automatically in order: environment variables → `~/.aws/credentials` → IAM role attached to the instance or container.
+
+```typescript
+import { WrapsEmail } from '@wraps.dev/email';
+
+const email = new WrapsEmail();
+```
+
+### 2. OIDC for Vercel, EKS, or GitHub Actions
+
+Pass a `roleArn` to have the SDK assume an IAM role using OIDC. This is the recommended approach for Vercel deployments and Kubernetes workloads.
+
+```typescript
+import { WrapsEmail } from '@wraps.dev/email';
+
+const email = new WrapsEmail({
+  roleArn: process.env.AWS_ROLE_ARN,
+});
+```
+
+<Tip>
+  Set `WRAPS_EMAIL_ROLE_ARN` to the role ARN output by `wraps email init`. See the [OIDC guide for Vercel](/guides/oidc-vercel) for a full setup walkthrough.
+</Tip>
+
+### 3. Explicit credentials
+
+Pass credentials directly. Useful for local testing or environments where the credential chain is unavailable.
+
+```typescript
+import { WrapsEmail } from '@wraps.dev/email';
+
+const email = new WrapsEmail({
+  credentials: {
+    accessKeyId: process.env.AWS_ACCESS_KEY_ID!,
+    secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY!,
+  },
+  region: 'us-east-1',
+});
+```
+
+<Warning>
+  Never hardcode credentials in source code. Always read them from environment variables.
+</Warning>
+
+## Constructor options
+
+<ParamField body="region" type="string">
+  AWS region where your SES infrastructure is deployed (e.g. `'us-east-1'`). Defaults to the `AWS_REGION` environment variable.
+</ParamField>
+
+<ParamField body="roleArn" type="string">
+  ARN of an IAM role to assume via OIDC before sending. Use this for Vercel, EKS, or GitHub Actions deployments.
+</ParamField>
+
+<ParamField body="credentials" type="object">
+  Explicit AWS credentials. Provide both `accessKeyId` and `secretAccessKey`. Optionally include `sessionToken` for temporary credentials.
+
+  <Expandable title="properties">
+    <ParamField body="credentials.accessKeyId" type="string" required>
+      AWS access key ID.
+    </ParamField>
+    <ParamField body="credentials.secretAccessKey" type="string" required>
+      AWS secret access key.
+    </ParamField>
+    <ParamField body="credentials.sessionToken" type="string">
+      Session token for temporary credentials.
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+<ParamField body="client" type="SESClient">
+  A pre-configured `SESClient` instance from `@aws-sdk/client-ses`. Use this when you need full control over the SES client, such as in two-step OIDC role assumption flows.
+</ParamField>
+
+## Next steps
+
+<CardGroup cols={3}>
+  <Card title="Sending" icon="paper-plane" href="/sdk/email/sending">
+    Send emails with HTML, plain text, React components, and attachments.
+  </Card>
+  <Card title="Templates" icon="file-lines" href="/sdk/email/templates">
+    Create reusable SES templates and send bulk email.
+  </Card>
+  <Card title="Error handling" icon="triangle-exclamation" href="/sdk/email/error-handling">
+    Handle validation errors, SES errors, and common failure modes.
+  </Card>
+</CardGroup>
